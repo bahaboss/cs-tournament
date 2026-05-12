@@ -132,10 +132,21 @@ function wirePlayers() {
 }
 
 function wireDraft() {
+  const countInput = document.getElementById("draft-count");
+  countInput?.addEventListener("input", () => {
+    const n = parseInt(countInput.value, 10);
+    if (Number.isNaN(n)) return;
+    if (n < 2) countInput.value = "2";
+    if (n > 32) countInput.value = "32";
+  });
+
   document.getElementById("btn-do-draft")?.addEventListener("click", () => {
     sfx.click();
     const size = parseInt(document.getElementById("draft-size").value, 10);
-    const count = parseInt(document.getElementById("draft-count").value, 10);
+    let count = parseInt(document.getElementById("draft-count").value, 10);
+    if (Number.isNaN(count) || count < 2) count = 2;
+    if (count > 32) count = 32;
+    document.getElementById("draft-count").value = String(count);
     const mode = document.getElementById("draft-mode").value;
     // Save chosen team size
     import("./storage.js").then(({ update }) => {
