@@ -1,0 +1,22 @@
+{
+  "name": "CS2 Tournament Dashboard",
+  "short_name": "CS2 Turnir",
+  "description": "Yerli localStorage bilen ishleyan CS2 stilinde turnir dashboard-y",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a0e14",
+  "theme_color": "#0a0e14",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%230a0e14'/%3E%3Cpath d='M16 36 L96 12 L176 36 L176 132 L96 180 L16 132 Z' fill='none' stroke='%23f5a623' stroke-width='6'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%230a0e14'/%3E%3Cpath d='M40 96 L256 32 L472 96 L472 352 L256 480 L40 352 Z' fill='none' stroke='%23f5a623' stroke-width='14'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}
