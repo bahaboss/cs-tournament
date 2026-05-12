@@ -353,8 +353,8 @@ input.in:focus, select.in:focus {
 .bracket-match.playable { cursor: pointer; border-color: var(--c-border-hot); }
 .bracket-match.playable:hover { box-shadow: var(--shadow-hot); transform: scale(1.02); }
 .bracket-match .row-team {
-  display: grid; grid-template-columns: 32px 1fr 36px; gap: 8px; align-items: center;
-  padding: 6px 8px;
+  display: grid; grid-template-columns: 64px 1fr 40px; gap: 10px; align-items: center;
+  padding: 8px 10px;
   border-radius: var(--r-sm);
 }
 .bracket-match .row-team + .row-team { margin-top: 4px; }

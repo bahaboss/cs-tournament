@@ -9,12 +9,12 @@
   "theme_color": "#0a0e14",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%230a0e14'/%3E%3Cpath d='M16 36 L96 12 L176 36 L176 132 L96 180 L16 132 Z' fill='none' stroke='%23f5a623' stroke-width='6'/%3E%3C/svg%3E",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='28' fill='%230a0e14'/%3E%3Cpath d='M96 16 L168 56 L168 136 L96 176 L24 136 L24 56 Z' fill='none' stroke='%23f5a623' stroke-width='6'/%3E%3Cg fill='%23f5a623'%3E%3Crect x='32' y='90' width='36' height='20' rx='3'/%3E%3Crect x='68' y='82' width='44' height='28'/%3E%3Crect x='92' y='74' width='10' height='8'/%3E%3Crect x='112' y='90' width='24' height='16'/%3E%3Crect x='136' y='94' width='28' height='8'/%3E%3Crect x='160' y='88' width='8' height='20'/%3E%3Crect x='136' y='80' width='7' height='10'/%3E%3Cpath d='M88 110 L104 110 L100 120 L92 120 Z'/%3E%3Cpath d='M100 110 L114 110 L118 132 L104 132 Z'/%3E%3Cpath d='M76 110 L96 110 Q104 126 100 136 L68 136 Q64 120 76 110 Z'/%3E%3C/g%3E%3C/svg%3E",
       "sizes": "192x192",
       "type": "image/svg+xml"
     },
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%230a0e14'/%3E%3Cpath d='M40 96 L256 32 L472 96 L472 352 L256 480 L40 352 Z' fill='none' stroke='%23f5a623' stroke-width='14'/%3E%3C/svg%3E",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='72' fill='%230a0e14'/%3E%3Cpath d='M256 40 L448 150 L448 362 L256 472 L64 362 L64 150 Z' fill='none' stroke='%23f5a623' stroke-width='14'/%3E%3Cg fill='%23f5a623'%3E%3Crect x='86' y='240' width='96' height='52' rx='6'/%3E%3Crect x='182' y='220' width='118' height='72'/%3E%3Crect x='248' y='196' width='28' height='22'/%3E%3Crect x='300' y='240' width='64' height='40'/%3E%3Crect x='364' y='252' width='72' height='20'/%3E%3Crect x='428' y='236' width='22' height='52'/%3E%3Crect x='364' y='214' width='18' height='26'/%3E%3Cpath d='M236 292 L278 292 L270 320 L246 320 Z'/%3E%3Cpath d='M266 292 L304 292 L316 352 L278 352 Z'/%3E%3Cpath d='M204 292 L258 292 Q278 332 266 364 L182 364 Q172 320 204 292 Z'/%3E%3C/g%3E%3C/svg%3E",
       "sizes": "512x512",
       "type": "image/svg+xml"
     }
