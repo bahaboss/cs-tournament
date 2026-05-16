@@ -92,6 +92,17 @@ export function clampRating(r) {
 /* Rendering                                                     */
 /* ------------------------------------------------------------ */
 
+let playerSearchQuery = "";
+
+export function setPlayerSearchQuery(q) {
+  playerSearchQuery = (q || "").trim().toLowerCase();
+  renderPlayers();
+}
+
+export function getPlayerSearchQuery() {
+  return playerSearchQuery;
+}
+
 export function renderPlayers() {
   const grid = document.getElementById("player-grid");
   if (!grid) return;
@@ -103,7 +114,20 @@ export function renderPlayers() {
     return;
   }
 
-  const sorted = [...s.players].sort((a, b) => b.rating - a.rating);
+  const q = playerSearchQuery;
+  const filtered = q
+    ? s.players.filter((p) =>
+        (p.nick || "").toLowerCase().includes(q) ||
+        (p.name || "").toLowerCase().includes(q)
+      )
+    : s.players;
+
+  if (filtered.length === 0) {
+    grid.appendChild(el("div", { class: "empty-state" }, `‘${q}’ boyunça gabat gelyan oyunchy yok`));
+    return;
+  }
+
+  const sorted = [...filtered].sort((a, b) => b.rating - a.rating);
   sorted.forEach((p, i) => {
     const card = el("div", { class: "player-card", style: { animationDelay: `${i * 30}ms` } });
 

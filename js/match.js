@@ -64,6 +64,11 @@ export function openMatchEditor(matchId) {
   const usedMaps = new Set();
   for (const v of (m.vetoLog || [])) usedMaps.add(v.map);
 
+  // Status of next action
+  const remaining = (m.vetoLog || []).length;
+  const seq = buildVetoSequence(m.bo);
+  const next = seq[remaining];
+
   const vetoBoard = el("div", { class: "veto-board" });
   CS2_MAPS.forEach((map) => {
     const entry = m.vetoLog?.find((v) => v.map === map);
@@ -72,20 +77,18 @@ export function openMatchEditor(matchId) {
     if (entry) {
       const who = entry.team === "A" ? `[${A.tag}]` : entry.team === "B" ? `[${B.tag}]` : "—";
       card.appendChild(el("div", { class: "by" }, `${entry.action.toUpperCase()} ${who}`));
-    } else {
-      // active step
+    } else if (next && next.action !== "decider") {
+      // active step — only show the button matching the next required action
       const actions = el("div", { class: "veto-actions" });
-      actions.appendChild(el("button", { class: "btn", style: { padding: "4px 8px", fontSize: "10px" }, onClick: () => doVeto(m.id, map, "ban") }, "BAN"));
-      actions.appendChild(el("button", { class: "btn primary", style: { padding: "4px 8px", fontSize: "10px" }, onClick: () => doVeto(m.id, map, "pick") }, "PICK"));
+      if (next.action === "ban") {
+        actions.appendChild(el("button", { class: "btn", style: { padding: "4px 8px", fontSize: "10px" }, onClick: () => doVeto(m.id, map, "ban") }, "BAN"));
+      } else if (next.action === "pick") {
+        actions.appendChild(el("button", { class: "btn primary", style: { padding: "4px 8px", fontSize: "10px" }, onClick: () => doVeto(m.id, map, "pick") }, "PICK"));
+      }
       card.appendChild(actions);
     }
     vetoBoard.appendChild(card);
   });
-
-  // Status of next action
-  const remaining = (m.vetoLog || []).length;
-  const seq = buildVetoSequence(m.bo);
-  const next = seq[remaining];
 
   const vetoStatus = el("div", { class: "veto-status" });
   if (next) {
@@ -142,10 +145,22 @@ export function openMatchEditor(matchId) {
 
   // Map (shown if decided)
   const pickedMaps = (m.vetoLog || []).filter((v) => v.action === "pick" || v.action === "decider").map((v) => v.map);
+  const mapsLabel = pickedMaps.length ? pickedMaps.join(", ") : null;
   if (pickedMaps.length) {
     body.appendChild(el("div", { style: { fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--c-text-dim)", marginTop: "10px" } },
-      `Oynaljak karta: ${pickedMaps.join(", ")}`));
+      `Oynaljak karta${pickedMaps.length > 1 ? "lar" : ""}: ${mapsLabel}`));
   }
+
+  // Live status toggle
+  const liveCheckbox = el("input", { type: "checkbox", id: "match-live-toggle" });
+  if (m.status === "live") liveCheckbox.checked = true;
+  body.appendChild(el("label", { class: "live-toggle", for: "match-live-toggle" },
+    liveCheckbox,
+    el("span", { class: "live-toggle-track" }, el("span", { class: "live-toggle-thumb" })),
+    el("span", { class: "live-toggle-label" }, "LIVE — match indi oynalyar"),
+  ));
+
+  const wasDone = m.status === "done";
 
   const footer = [
     el("button", { class: "btn ghost", onClick: () => closeModal() }, "Yatyr"),
@@ -153,13 +168,16 @@ export function openMatchEditor(matchId) {
       // Save without finishing
       const sA = Math.max(0, parseInt(scoreA.value || "0", 10));
       const sB = Math.max(0, parseInt(scoreB.value || "0", 10));
+      const goLive = liveCheckbox.checked;
       update((st) => {
         const mm = st.matches.find((x) => x.id === m.id);
         if (!mm) return;
         mm.scoreA = sA; mm.scoreB = sB;
         mm.mvpId = mvpSelect.value || null;
-        mm.map = pickedMaps[pickedMaps.length - 1] || null;
-        if (mm.status === "waiting") mm.status = "ready";
+        mm.map = mapsLabel;
+        if (mm.status !== "done") {
+          mm.status = goLive ? "live" : (mm.status === "waiting" ? "ready" : mm.status);
+        }
       });
       sfx.ok();
       toast("Yatda saklandy", "success");
@@ -173,9 +191,9 @@ export function openMatchEditor(matchId) {
         sfx.error();
         return;
       }
-      finishMatch(m.id, sA, sB, mvpSelect.value || null, pickedMaps[pickedMaps.length - 1] || null);
+      finishMatch(m.id, sA, sB, mvpSelect.value || null, mapsLabel);
       closeModal();
-    } }, "GUTAR & ILERLE"),
+    } }, wasDone ? "YATDA SAKLA" : "GUTAR & ILERLE"),
   ];
 
   openModal({ title: `${A.tag} vs ${B.tag} · ${m.stage} · BO${m.bo}`, body, footer, wide: true });
@@ -212,6 +230,12 @@ export function finishMatch(matchId, scoreA, scoreB, mvpId, map) {
   update((s) => {
     const m = s.matches.find((x) => x.id === matchId);
     if (!m) return;
+
+    const wasDone = m.status === "done";
+    const prevWinnerId = wasDone ? (m.scoreA > m.scoreB ? m.teamA : m.teamB) : null;
+    const prevLoserId  = wasDone ? (m.scoreA > m.scoreB ? m.teamB : m.teamA) : null;
+    const prevMvpId    = wasDone ? m.mvpId : null;
+
     m.scoreA = scoreA;
     m.scoreB = scoreB;
     m.mvpId = mvpId;
@@ -220,15 +244,24 @@ export function finishMatch(matchId, scoreA, scoreB, mvpId, map) {
     m.finishedAt = Date.now();
 
     const winnerId = scoreA > scoreB ? m.teamA : m.teamB;
-    const loserId = scoreA > scoreB ? m.teamB : m.teamA;
+    const loserId  = scoreA > scoreB ? m.teamB : m.teamA;
 
-    // Advance in bracket if elim
-    if (s.tournament && (s.tournament.format === "single" || s.tournament.format === "double")) {
+    // Advance in bracket if elim — only on first completion to avoid corrupting later matches
+    if (!wasDone && s.tournament && (s.tournament.format === "single" || s.tournament.format === "double")) {
       advanceWinner(s.matches, m, winnerId);
       advanceLoser(s.matches, m, loserId);
     }
 
-    // Update player stats (W/L on winning/losing team)
+    // Reverse previous stats if this match was re-edited from "done"
+    if (wasDone) {
+      const prevWinnerTeam = s.teams.find((t) => t.id === prevWinnerId);
+      const prevLoserTeam  = s.teams.find((t) => t.id === prevLoserId);
+      if (prevWinnerTeam) for (const pid of prevWinnerTeam.players) { const p = s.players.find((x) => x.id === pid); if (p) p.wins = Math.max(0, (p.wins || 0) - 1); }
+      if (prevLoserTeam)  for (const pid of prevLoserTeam.players)  { const p = s.players.find((x) => x.id === pid); if (p) p.losses = Math.max(0, (p.losses || 0) - 1); }
+      if (prevMvpId) { const p = s.players.find((x) => x.id === prevMvpId); if (p) p.mvp = Math.max(0, (p.mvp || 0) - 1); }
+    }
+
+    // Apply new stats
     const winnerTeam = s.teams.find((t) => t.id === winnerId);
     const loserTeam = s.teams.find((t) => t.id === loserId);
     if (winnerTeam) for (const pid of winnerTeam.players) { const p = s.players.find((x) => x.id === pid); if (p) p.wins = (p.wins || 0) + 1; }
@@ -238,6 +271,16 @@ export function finishMatch(matchId, scoreA, scoreB, mvpId, map) {
   sfx.success();
   toast("Match tamamlandy — ileri gechildi", "success");
   checkChampion();
+}
+
+/* Toggle live status from match list — does not change scores */
+export function toggleMatchLive(matchId) {
+  update((s) => {
+    const m = s.matches.find((x) => x.id === matchId);
+    if (!m || m.status === "done") return;
+    m.status = m.status === "live" ? "ready" : "live";
+  });
+  sfx.click();
 }
 
 /* ------------------------------------------------------------ */
@@ -284,11 +327,26 @@ function renderMatchRow(s, m) {
 
   row.appendChild(el("div", { class: "map" }, m.map ? `· ${m.map}` : (m.bo ? `BO${m.bo}` : "")));
 
-  row.appendChild(el("div", {},
+  // Actions: Live toggle for non-done matches, Dolandyr / Uytget button
+  const actionsCell = el("div", { class: "match-actions" });
+  if (m.status !== "done" && A && B) {
+    const liveBtn = el("button", {
+      class: `btn live-btn ${m.status === "live" ? "on" : ""}`,
+      title: m.status === "live" ? "Live yagdayy ayyr" : "Match-i Live diyip belle",
+      onClick: (e) => { e.stopPropagation(); toggleMatchLive(m.id); },
+    }, el("span", { class: "live-dot" }), m.status === "live" ? "LIVE" : "GO LIVE");
+    actionsCell.appendChild(liveBtn);
+  }
+  actionsCell.appendChild(
     m.status === "done"
-      ? el("span", { style: { fontSize: "11px", color: "var(--c-text-mute)" } }, "—")
+      ? el("button", {
+          class: "btn ghost",
+          title: "Tamamlanan match-i uytget",
+          onClick: () => { if (!A || !B) { toast("Komanda yzgiderli yok", "warning"); return; } openMatchEditor(m.id); },
+        }, "UYTGET")
       : el("button", { class: "btn primary", onClick: () => { if (!A || !B) { toast("Komanda yzgiderli yok", "warning"); return; } openMatchEditor(m.id); } }, "Dolandyr"),
-  ));
+  );
+  row.appendChild(actionsCell);
 
   return row;
 }

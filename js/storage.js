@@ -25,7 +25,18 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return DEFAULT_STATE();
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_STATE(), ...parsed, settings: { ...DEFAULT_STATE().settings, ...(parsed.settings || {}) } };
+    if (!parsed || typeof parsed !== "object") return DEFAULT_STATE();
+    const base = DEFAULT_STATE();
+    return {
+      players:    Array.isArray(parsed.players)    ? parsed.players    : base.players,
+      teams:      Array.isArray(parsed.teams)      ? parsed.teams      : base.teams,
+      matches:    Array.isArray(parsed.matches)    ? parsed.matches    : base.matches,
+      tournament: parsed.tournament && typeof parsed.tournament === "object" ? parsed.tournament : base.tournament,
+      settings: {
+        ...base.settings,
+        ...(parsed.settings && typeof parsed.settings === "object" ? parsed.settings : {}),
+      },
+    };
   } catch (e) {
     console.warn("storage: failed to load, resetting", e);
     return DEFAULT_STATE();
