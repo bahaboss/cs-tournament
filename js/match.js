@@ -176,7 +176,8 @@ export function openMatchEditor(matchId) {
         mm.mvpId = mvpSelect.value || null;
         mm.map = mapsLabel;
         if (mm.status !== "done") {
-          mm.status = goLive ? "live" : (mm.status === "waiting" ? "ready" : mm.status);
+          if (goLive) mm.status = "live";
+          else if (mm.status === "live" || mm.status === "waiting") mm.status = "ready";
         }
       });
       sfx.ok();
