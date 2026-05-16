@@ -5,7 +5,7 @@
 import { getState, subscribe, reset, exportJSON, importJSON } from "./storage.js";
 import { startBackgroundGrid, startClock, toast, openModal, closeModal, el } from "./ui.js";
 import { sfx, toggleSound, isSoundOn } from "./sounds.js";
-import { renderPlayers, openPlayerModal, seedDemo } from "./players.js";
+import { renderPlayers, openPlayerModal, seedDemo, setPlayerSearchQuery, getPlayerSearchQuery } from "./players.js";
 import { renderTeams, doDraft, startCaptainDraft, clearTeams } from "./teams.js";
 import { renderTournament, generateBracket, resetBracket } from "./tournament.js";
 import { renderMatches } from "./match.js";
@@ -129,6 +129,30 @@ function wirePlayers() {
     sfx.click();
     seedDemo();
   });
+
+  const searchInput = document.getElementById("player-search");
+  const clearBtn = document.getElementById("player-search-clear");
+  const syncClear = () => {
+    if (!clearBtn) return;
+    clearBtn.classList.toggle("visible", !!(searchInput?.value || ""));
+  };
+  searchInput?.addEventListener("input", () => {
+    setPlayerSearchQuery(searchInput.value);
+    syncClear();
+  });
+  clearBtn?.addEventListener("click", () => {
+    if (!searchInput) return;
+    searchInput.value = "";
+    setPlayerSearchQuery("");
+    syncClear();
+    searchInput.focus();
+    sfx.click();
+  });
+  // Initialise input value from stored query (in case panel is re-entered)
+  if (searchInput) {
+    searchInput.value = getPlayerSearchQuery();
+    syncClear();
+  }
 }
 
 function wireDraft() {

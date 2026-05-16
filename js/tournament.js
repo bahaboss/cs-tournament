@@ -165,7 +165,9 @@ function buildDoubleElim(teamIds, bo, matches, rounds, lowerRounds) {
   // Lower bracket: Round 1 pairs losers of upper R1, then winner faces loser of upper R2, etc.
   let currentParticipants = []; // match ids from upper that feed into this lower round
   let lrIdx = 0;
-  for (let r = 0; r < upperRoundsCount; r++) {
+  // Iterate upper rounds except the upper final — the upper-final loser feeds into
+  // the last lower-bracket round (LB Final). The grand final is built separately.
+  for (let r = 0; r < upperRoundsCount - 1; r++) {
     const upperRound = rounds[r];
     if (r === 0) {
       // Pair losers of upper R1
@@ -185,7 +187,7 @@ function buildDoubleElim(teamIds, bo, matches, rounds, lowerRounds) {
       lowerRounds.push(pairs);
       currentParticipants = pairs;
       lrIdx++;
-    } else if (r < upperRoundsCount) {
+    } else {
       // Combine current lower bracket winners with losers from upper round r
       const next = [];
       for (let i = 0; i < currentParticipants.length; i++) {
@@ -223,6 +225,21 @@ function buildDoubleElim(teamIds, bo, matches, rounds, lowerRounds) {
     }
   }
 
+  // LB Final — last lower round winner vs upper-final loser
+  const upperFinalMatch = matches.find((x) => x.id === rounds[upperRoundsCount - 1][0]);
+  if (currentParticipants.length === 1 && upperFinalMatch) {
+    const lbFinal = newMatch(null, null, `LB R${lrIdx + 1}`, bo);
+    lbFinal.bracket = "lower";
+    matches.push(lbFinal);
+    const prevLow = matches.find((x) => x.id === currentParticipants[0]);
+    if (prevLow) { prevLow.nextWinnerMatch = lbFinal.id; prevLow.winnerSlot = "A"; }
+    upperFinalMatch.nextLoserMatch = lbFinal.id;
+    upperFinalMatch.loserSlot = "B";
+    lowerRounds.push([lbFinal.id]);
+    currentParticipants = [lbFinal.id];
+    lrIdx++;
+  }
+
   // Grand final: upper winner vs lower winner
   const upperFinal = matches.find((x) => x.id === rounds[rounds.length - 1][0]);
   const lowerFinal = lowerRounds.length ? matches.find((x) => x.id === lowerRounds[lowerRounds.length - 1][0]) : null;
@@ -232,6 +249,15 @@ function buildDoubleElim(teamIds, bo, matches, rounds, lowerRounds) {
   if (upperFinal) { upperFinal.nextWinnerMatch = grand.id; upperFinal.winnerSlot = "A"; }
   if (lowerFinal) { lowerFinal.nextWinnerMatch = grand.id; lowerFinal.winnerSlot = "B"; }
   rounds.push([grand.id]);
+
+  // Grand Final Reset — only activated if the lower-bracket finalist (slot B) wins the
+  // first grand final. Stays "locked" otherwise so the bracket UI can show it as pending.
+  const grandReset = newMatch(null, null, "Grand Final Reset", bo);
+  grandReset.bracket = "grand";
+  grandReset.status = "locked"; // becomes "ready" once feeding match activates it
+  matches.push(grandReset);
+  grand.resetMatchId = grandReset.id;
+  rounds.push([grandReset.id]);
 }
 
 function buildRoundRobin(teamIds, bo, matches, rounds) {
@@ -256,6 +282,22 @@ function buildRoundRobin(teamIds, bo, matches, rounds) {
 /* ------------------------------------------------------------ */
 
 export function advanceWinner(matches, match, winnerId) {
+  // Grand final special case — if the lower-bracket finalist (slot B) wins,
+  // activate the reset match. Otherwise, leave the reset locked (no bracket reset).
+  if (match.bracket === "grand" && match.resetMatchId) {
+    const reset = matches.find((m) => m.id === match.resetMatchId);
+    if (reset) {
+      const lowerSideWon = winnerId === match.teamB;
+      if (lowerSideWon) {
+        reset.teamA = match.teamA;
+        reset.teamB = match.teamB;
+        reset.status = reset.teamA && reset.teamB ? "ready" : "waiting";
+      } else {
+        reset.status = "locked";
+      }
+    }
+    return;
+  }
   if (!match.nextWinnerMatch) return;
   const next = matches.find((m) => m.id === match.nextWinnerMatch);
   if (!next) return;
@@ -307,10 +349,25 @@ function teamLabel(s, id) {
 function renderEliminationBracket(wrap, s, t) {
   const container = el("div", { class: "bracket" });
 
+  // For double-elim, the last two rounds are Grand Final + Grand Final Reset.
+  // Hide the reset column when it's not active (its match status is still "locked").
+  const isDouble = t.format === "double";
+  const rounds = t.rounds.slice();
+  let resetMatch = null;
+  if (isDouble && rounds.length >= 2) {
+    const lastRound = rounds[rounds.length - 1];
+    const candidate = lastRound.length === 1 ? s.matches.find((m) => m.id === lastRound[0]) : null;
+    if (candidate && candidate.bracket === "grand") {
+      resetMatch = candidate;
+      // Always pop the reset out of the regular flow — we render it conditionally below
+      rounds.pop();
+    }
+  }
+
   // Upper bracket
-  t.rounds.forEach((round, ri) => {
+  rounds.forEach((round, ri) => {
     const col = el("div", { class: "round" });
-    const lbl = round.length === 1 && ri === t.rounds.length - 1 && t.format === "double" ? "Grand Final" :
+    const lbl = round.length === 1 && ri === rounds.length - 1 && isDouble ? "Grand Final" :
                 round.length === 1 ? "Final" :
                 round.length === 2 ? "Semi-final" :
                 round.length === 4 ? "Quarter-final" :
@@ -323,6 +380,27 @@ function renderEliminationBracket(wrap, s, t) {
     }
     container.appendChild(col);
   });
+
+  // Grand Final Reset column — show only when active (status "ready"/"live"/"done")
+  // or if the parent grand final is finished and the lower side won (reset becomes
+  // "ready" via advanceWinner). When still "locked", render a placeholder column.
+  if (isDouble && resetMatch) {
+    const col = el("div", { class: "round reset-round" });
+    col.appendChild(el("div", { class: "round-label" }, "Grand Final Reset"));
+    if (resetMatch.status === "locked") {
+      col.appendChild(el("div", { class: "bracket-match reset-locked" },
+        el("div", { class: "row-team" },
+          el("span", { class: "tag" }, "—"),
+          el("span", { class: "name" }, "Lower-side win-i bilen ishjenleshyar"),
+          el("span", { class: "score" }, ""),
+        ),
+        el("div", { style: { fontSize: "10px", letterSpacing: ".15em", color: "var(--c-text-mute)", textAlign: "center", marginTop: "4px", fontFamily: "var(--font-display)" } }, `Grand Final Reset · BO${resetMatch.bo}`),
+      ));
+    } else {
+      col.appendChild(renderBracketMatchNode(s, resetMatch));
+    }
+    container.appendChild(col);
+  }
 
   wrap.appendChild(container);
 
@@ -469,6 +547,28 @@ export function checkChampion() {
         update((st) => { st.tournament.champion = champion; st.tournament.finishedAt = Date.now(); });
         celebrate(champion);
       }
+    }
+    return;
+  }
+  // Determine the final-deciding match.
+  // For double elim: if the grand final reset is active and done, it decides; otherwise
+  // the grand final decides (only if reset is not active i.e. upper-side won).
+  if (t.format === "double") {
+    const grandRound = t.rounds[t.rounds.length - 2];
+    const resetRound = t.rounds[t.rounds.length - 1];
+    const grand = grandRound ? s.matches.find((m) => m.id === grandRound[0]) : null;
+    const reset = resetRound ? s.matches.find((m) => m.id === resetRound[0]) : null;
+    if (reset && reset.status === "done") {
+      const champion = reset.scoreA > reset.scoreB ? reset.teamA : reset.teamB;
+      update((st) => { st.tournament.champion = champion; st.tournament.finishedAt = Date.now(); });
+      celebrate(champion);
+      return;
+    }
+    if (grand && grand.status === "done" && reset && reset.status === "locked") {
+      // Upper-side won — no reset needed, grand final is decisive
+      const champion = grand.scoreA > grand.scoreB ? grand.teamA : grand.teamB;
+      update((st) => { st.tournament.champion = champion; st.tournament.finishedAt = Date.now(); });
+      celebrate(champion);
     }
     return;
   }
